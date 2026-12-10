@@ -75,6 +75,24 @@ async def get_topic_ids_by_slug(conn: asyncpg.Connection) -> dict[str, Any]:
     return {r["slug"]: r["id"] for r in rows}
 
 
+async def known_article_urls(conn: asyncpg.Connection, urls: list[str]) -> set[str]:
+    """Return the members of `urls` already stored as an article canonical_url.
+
+    Matching ignores a trailing slash (sitemaps and stored canonicals often
+    disagree on it, e.g. worksinprogress.co). Both spellings are looked up via
+    the unique index on canonical_url, so this stays a cheap index probe.
+    """
+    if not urls:
+        return set()
+    variants = {v for u in urls for v in (u, u.rstrip("/"), u.rstrip("/") + "/")}
+    rows = await conn.fetch(
+        "select canonical_url from public.articles where canonical_url = any($1::text[])",
+        list(variants),
+    )
+    stored = {r["canonical_url"].rstrip("/") for r in rows}
+    return {u for u in urls if u.rstrip("/") in stored}
+
+
 async def insert_article(
     conn: asyncpg.Connection,
     *,

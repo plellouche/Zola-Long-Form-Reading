@@ -7,7 +7,7 @@ import httpx
 
 from ..robots import RobotsCache
 from ..rss import fetch_feed
-from .base import ArticleCandidate, Strategy, StrategyResult
+from .base import KnownUrlLookup, ArticleCandidate, Strategy, StrategyResult
 
 
 class RssStrategy(Strategy):
@@ -17,6 +17,7 @@ class RssStrategy(Strategy):
         client: httpx.AsyncClient,
         source: asyncpg.Record,
         robots: RobotsCache,
+        known_urls: KnownUrlLookup | None = None,
     ) -> StrategyResult:
         if not source["rss_url"]:
             return StrategyResult(status="NO_RSS")

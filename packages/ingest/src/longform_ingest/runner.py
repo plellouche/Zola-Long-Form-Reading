@@ -94,7 +94,10 @@ async def _ingest_one(
 
     strategy = for_source(source["fetch_strategy"])
     try:
-        result = await strategy.fetch(client=client, source=source, robots=robots)
+        result = await strategy.fetch(
+            client=client, source=source, robots=robots,
+            known_urls=lambda urls: db.known_article_urls(conn, urls),
+        )
     except Exception as exc:  # noqa: BLE001 — strategies should not raise; if one does, isolate it
         log.exception("strategy error for %s", slug)
         result = StrategyResult(status="ERROR", error_message=str(exc))
