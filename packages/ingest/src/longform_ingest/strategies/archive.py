@@ -27,7 +27,7 @@ from ..config import REQUEST_TIMEOUT, USER_AGENT
 from ..og import fetch_og
 from ..rate_limit import host_semaphore
 from ..robots import RobotsCache
-from .base import ArticleCandidate, Strategy, StrategyResult
+from .base import KnownUrlLookup, drop_known_urls, ArticleCandidate, Strategy, StrategyResult
 
 log = logging.getLogger("longform.ingest.archive")
 
@@ -44,6 +44,7 @@ class ArchiveStrategy(Strategy):
         client: httpx.AsyncClient,
         source: asyncpg.Record,
         robots: RobotsCache,
+        known_urls: KnownUrlLookup | None = None,
     ) -> StrategyResult:
         archive_url = source["archive_url"]
         selector = source["archive_link_selector"] or "a[href]"
@@ -86,6 +87,12 @@ class ArchiveStrategy(Strategy):
                 break
 
         log.info("archive %s: %d candidate URLs", source["slug"], len(urls))
+
+        # Skip pages already stored: re-fetching them cannot insert anything.
+        urls, skipped = await drop_known_urls(urls, known_urls)
+        if skipped:
+            log.info("archive %s: skipping %d already-stored URLs, fetching %d",
+                     source["slug"], skipped, len(urls))
 
         min_word_count = source["min_word_count"] or 0
         candidates: list[ArticleCandidate] = []

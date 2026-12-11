@@ -6,7 +6,7 @@ import asyncpg
 import httpx
 
 from ..robots import RobotsCache
-from .base import Strategy, StrategyResult
+from .base import KnownUrlLookup, Strategy, StrategyResult
 
 
 class ManualStrategy(Strategy):
@@ -16,6 +16,7 @@ class ManualStrategy(Strategy):
         client: httpx.AsyncClient,
         source: asyncpg.Record,
         robots: RobotsCache,
+        known_urls: KnownUrlLookup | None = None,
     ) -> StrategyResult:
         return StrategyResult(status="NO_CHANGES",
                               error_message="manual strategy — no auto-discovery")

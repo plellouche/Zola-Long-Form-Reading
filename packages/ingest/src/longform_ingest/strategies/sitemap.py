@@ -25,7 +25,7 @@ from ..config import REQUEST_TIMEOUT, USER_AGENT
 from ..og import fetch_og
 from ..rate_limit import host_semaphore
 from ..robots import RobotsCache
-from .base import ArticleCandidate, Strategy, StrategyResult
+from .base import KnownUrlLookup, drop_known_urls, ArticleCandidate, Strategy, StrategyResult
 
 log = logging.getLogger("longform.ingest.sitemap")
 
@@ -99,6 +99,7 @@ class SitemapStrategy(Strategy):
         client: httpx.AsyncClient,
         source: asyncpg.Record,
         robots: RobotsCache,
+        known_urls: KnownUrlLookup | None = None,
     ) -> StrategyResult:
         sitemap_url = source["sitemap_url"]
         url_pattern_str = source["sitemap_url_pattern"]
@@ -116,6 +117,12 @@ class SitemapStrategy(Strategy):
 
         log.info("sitemap %s: %d matching URLs (visited %d sitemaps)",
                  source["slug"], len(urls), len(visited))
+
+        # Skip pages already stored: re-fetching them cannot insert anything.
+        urls, skipped = await drop_known_urls(urls, known_urls)
+        if skipped:
+            log.info("sitemap %s: skipping %d already-stored URLs, fetching %d",
+                     source["slug"], skipped, len(urls))
 
         min_word_count = source["min_word_count"] or 0
         candidates: list[ArticleCandidate] = []
